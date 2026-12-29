@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TQ Stream Loop Overlay</title>
+<style>
+  :root {
+    --red: #ff1e2d;
+    --red-dark: #9c0a14;
+    --gold: #f5b935;
+    --card-bg: rgba(14, 15, 18, 0.94);
+    --border-steel: rgba(255, 255, 255, 0.14);
+    --duration: 3000ms;
+    --scale: 1;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+    color: #fff;
+    background: #090a0c;
+  }
+
+  body.transparent {
+    background: transparent !important;
+  }
+
+  body.transparent .bg-grid,
+  body.transparent .bg-glow {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .bg-grid {
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(circle at 50% 42%, rgba(229, 9, 20, 0.16), transparent 55%),
+      repeating-linear-gradient(45deg, rgba(255,255,255,0.018) 0 2px, transparent 2px 12px),
+      linear-gradient(180deg, #0b0c10 0%, #07080a 100%);
+    transition: opacity 0.35s ease;
+    pointer-events: none;
+  }
+
+  .bg-glow {
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255, 30, 45, 0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 30, 45, 0.05) 1px, transparent 1px);
+    background-size: 46px 46px;
+    mask-image: radial-gradient(circle at 50% 45%, #000 15%, transparent 78%);
+    pointer-events: none;
+    transition: opacity 0.35s ease;
+  }
+
+  .stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 2;
+  }
+
+  /* Overlay Wrapper */
+  .badge-wrapper {
+    position: relative;
+    transform: scale(var(--scale));
+    transform-origin: center;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+
+  .header-banner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: min(460px, 92vw);
+    margin-bottom: 10px;
+    padding: 8px 18px;
+    font-size: 16px;
+    font-weight: 800;
+    color: #fff;
+    letter-spacing: 0.2px;
+    text-align: center;
+    background: linear-gradient(90deg, rgba(14, 15, 18, 0.88), rgba(40, 10, 14, 0.94), rgba(14, 15, 18, 0.88));
+    border: 1px solid rgba(255, 30, 45, 0.55);
+    clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 100%, 0 100%);
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55), 0 0 14px rgba(255, 30, 45, 0.2);
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+  }
+
+  .header-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--red);
+    box-shadow: 0 0 10px var(--red);
+    flex-shrink: 0;
+  }
+
+  .header-banner .hl-gold {
+    color: var(--gold);
+  }
+
+
+  .slide.intro-slide {
+    justify-content: center;
+    text-align: center;
+    padding: 0 24px;
+  }
+  .intro-text {
+    font-size: 21px;
+    font-weight: 800;
+    line-height: 1.45;
+    color: #fff;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85);
+  }
+  .intro-text .hl-gold { color: var(--gold); }
+  .intro-text .hl-red { color: var(--red); }
+  @media (max-width: 520px) {
+    .intro-text { font-size: 16px; }
+  }
+
+  .badge-card {
+    position: relative;
+    width: min(460px, 92vw);
+    height: 112px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--card-bg);
+    clip-path: polygon(18px 0, calc(100% - 18px) 0, 100% 18px, 100% calc(100% - 18px), calc(100% - 18px) 100%, 18px 100%, 0 calc(100% - 18px), 0 18px);
+    border: 1px solid rgba(255, 30, 45, 0.45);
+    box-shadow:
+      0 0 28px rgba(255, 30, 45, 0.22),
+      0 14px 40px rgba(0, 0, 0, 0.65),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    overflow: hidden;
+  }
+
+  /* Animated pulsing border glow */
+  .badge-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    padding: 2px;
+    background: linear-gradient(115deg, rgba(255,30,45,0.95), rgba(255,255,255,0.12) 38%, rgba(255,30,45,0.2) 62%, rgba(255,30,45,0.95));
+    background-size: 220% 220%;
+    animation: borderPulse 4s linear infinite;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    clip-path: polygon(18px 0, calc(100% - 18px) 0, 100% 18px, 100% calc(100% - 18px), calc(100% - 18px) 100%, 18px 100%, 0 calc(100% - 18px), 0 18px);
+    pointer-events: none;
+  }
+
+  @keyframes borderPulse {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+
+  /* Metallic light sweep */
+  .shine-sweep {
+    position: absolute;
+    top: -40%;
+    left: -45%;
+    width: 34%;
+    height: 180%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.22), transparent);
+    transform: rotate(22deg);
+    pointer-events: none;
+    opacity: 0;
+  }
+
+  .shine-sweep.run {
+    animation: sweep 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  @keyframes sweep {
+    0% { left: -45%; opacity: 0; }
+    20% { opacity: 1; }
+    100% { left: 130%; opacity: 0; }
+  }
+
+  /* Corner tactical ticks */
+  .tick {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    pointer-events: none;
+    z-index: 4;
+  }
+  .tick.tl { top: 6px; left: 6px; border-top: 2px solid var(--red); border-left: 2px solid var(--red); }
+  .tick.tr { top: 6px; right: 6px; border-top: 2px solid var(--red); border-right: 2px solid var(--red); }
+  .tick.bl { bottom: 6px; left: 6px; border-bottom: 2px solid var(--red); border-left: 2px solid var(--red); }
+  .tick.br { bottom: 6px; right: 6px; border-bottom: 2px solid var(--red); border-right: 2px solid var(--red); }
+
+  /* Subtle carbon lines inside badge */
+  .card-texture {
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(-45deg, rgba(255,255,255,0.022) 0 1px, transparent 1px 7px);
+    pointer-events: none;
+  }
+
+  /* Dynamic accent halo behind icon */
+  .item-aura {
+    position: absolute;
+    width: 190px;
+    height: 190px;
+    border-radius: 50%;
+    right: 12px;
+    filter: blur(42px);
+    opacity: 0.34;
+    transition: background-color 0.45s ease;
+    pointer-events: none;
+  }
+
+  /* Slide container */
+  .slide-viewport {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    z-index: 3;
+    overflow: hidden;
+  }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 18px;
+    padding: 0 28px;
+    opacity: 0;
+    transform: translateY(20px) scale(0.95);
+    filter: blur(4px);
+    pointer-events: none;
+    transition: opacity 0.42s ease, transform 0.48s cubic-bezier(0.22, 1, 0.36, 1), filter 0.38s ease;
+  }
+
+  .slide.active {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+    pointer-events: auto;
+  }
+
+  .slide.exit {
+    opacity: 0;
+    transform: translateY(-20px) scale(0.96);
+    filter: blur(3px);
+  }
+
+  .icon-box {
+    width: 68px;
+    height: 68px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    animation: floatY 2.8s ease-in-out infinite;
+  }
+
+  @keyframes floatY {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+  }
+
+  .text-block {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .main-title {
+    font-size: 27px;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+    line-height: 1.1;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.8);
+    white-space: nowrap;
+  }
+
+  .sub-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    opacity: 0.86;
+    white-space: nowrap;
+    direction: ltr;
+    text-align: right;
+  }
+
+  /* Bottom progress line */
+  .progress-track {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3.5px;
+    background: rgba(255, 255, 255, 0.08);
+    z-index: 5;
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--red-dark), var(--red), #ff6b74);
+    box-shadow: 0 0 10px rgba(255, 30, 45, 0.8);
+    transition: background 0.35s ease;
+  }
+
+  /* Particle canvas behind badge */
+  #particles {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Compact step dots below badge (hidden in clean/OBS mode) */
+  .dots-row {
+    margin-top: 16px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    transition: opacity 0.3s ease;
+  }
+
+  .dot-btn {
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(20, 22, 26, 0.85);
+    color: rgba(255,255,255,0.72);
+    font-size: 12px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .dot-btn:hover {
+    border-color: rgba(255, 30, 45, 0.6);
+    color: #fff;
+  }
+
+  .dot-btn.active {
+    background: rgba(255, 30, 45, 0.22);
+    border-color: var(--red);
+    color: #fff;
+    box-shadow: 0 0 12px rgba(255, 30, 45, 0.35);
+  }
+
+  /* Controls toolbar */
+  .controls {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: rgba(16, 17, 21, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(8px);
+    z-index: 20;
+    max-width: 96vw;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+
+  .ctrl-btn {
+    border: 1px solid rgba(255,255,255,0.18);
+    background: rgba(255,255,255,0.06);
+    color: #fff;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+  }
+
+  .ctrl-btn:hover { background: rgba(255,255,255,0.14); }
+  .ctrl-btn.primary { background: rgba(255, 30, 45, 0.25); border-color: var(--red); }
+  .ctrl-btn.primary:hover { background: rgba(255, 30, 45, 0.42); }
+
+  .ctrl-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: rgba(255,255,255,0.82);
+    white-space: nowrap;
+  }
+
+  input[type="range"] {
+    width: 82px;
+    accent-color: var(--red);
+    cursor: pointer;
+  }
+
+  .hint-pill {
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 12px;
+    color: rgba(255,255,255,0.68);
+    background: rgba(15, 16, 20, 0.8);
+    border: 1px solid rgba(255,255,255,0.12);
+    padding: 6px 14px;
+    border-radius: 999px;
+    z-index: 20;
+    white-space: nowrap;
+  }
+
+  body.clean-mode .controls,
+  body.clean-mode .dots-row,
+  body.clean-mode .hint-pill {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  @media (max-width: 520px) {
+    .header-banner { font-size: 13px; padding: 6px 12px; gap: 7px; }
+    .badge-card { height: 96px; }
+    .icon-box { width: 56px; height: 56px; }
+    .main-title { font-size: 22px; }
+    .sub-title { font-size: 11px; }
+    .slide { gap: 14px; padding: 0 20px; }
+    .dots-row { flex-wrap: wrap; justify-content: center; }
+  }
+</style>
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="bg-glow"></div>
+  <canvas id="particles"></canvas>
+
+  <div class="hint-pill" id="hintPill">معاينة تفاعلية · اضغط «وضع البث الشفاف» أو زر H لإخفاء الأزرار</div>
+
+  <main class="stage">
+    <div class="badge-wrapper" id="badgeWrapper">
+      <div class="badge-card" id="badgeCard">
+        <div class="card-texture"></div>
+        <div class="item-aura" id="itemAura"></div>
+        <div class="shine-sweep" id="shineSweep"></div>
+        <span class="tick tl"></span>
+        <span class="tick tr"></span>
+        <span class="tick bl"></span>
+        <span class="tick br"></span>
+
+        <div class="slide-viewport" id="slideViewport">
+          <!-- 1. TQ Logo (supports custom uploaded PNG/JPG) -->
+          <div class="slide active" data-aura="#ff1e2d" data-bar="#ff1e2d">
+            <div class="icon-box" id="tqIconBox" style="border-color: rgba(255,30,45,0.6); background: linear-gradient(145deg, rgba(255,30,45,0.20), rgba(15,15,18,0.95)); overflow: hidden;">
+              <svg id="tqDefaultSvg" width="48" height="48" viewBox="0 0 64 64" fill="none" aria-label="TQ">
+                <polygon points="32,3 58,17 58,47 32,61 6,47 6,17" fill="#121318" stroke="#ff1e2d" stroke-width="3"/>
+                <path d="M16 21H34V27H28V44H22V27H16V21Z" fill="#ffffff"/>
+                <path d="M35 21C41.8 21 47 25.7 47 32.5C47 35.9 45.7 38.9 43.4 41L46.5 44.5L42.3 48L38.7 43.8C37.5 44.1 36.3 44.2 35 44.2C29.6 44.2 26 40.2 26 32.5C26 25.7 29.5 21 35 21ZM35 26.8C32.4 26.8 31.3 29.2 31.3 32.5C31.3 36.1 32.5 38.4 35.1 38.4C37.8 38.4 40.8 36.3 40.8 32.5C40.8 28.8 38.5 26.8 35 26.8Z" fill="#ff1e2d"/>
+              </svg>
+              <img id="tqCustomImg" alt="TQ Logo" style="display:none; width:100%; height:100%; object-fit:contain; padding:4px;" />
+            </div>
+            <div class="text-block">
+              <div class="main-title" style="color:#fff;">متجر <span style="color:#ff1e2d;">TQ</span></div>
+              <div class="sub-title" style="color:#ff5b66;">TQ STORE • OFFICIAL</div>
+            </div>
+          </div>
+
+          <!-- 2. PUBG Mobile UC (Official beveled armored gold UC plate style) -->
+          <div class="slide" data-aura="#f5b935" data-bar="#f5b935">
+            <div class="icon-box" style="border-color: rgba(245,185,53,0.58); background: linear-gradient(145deg, rgba(245,185,53,0.18), rgba(18,15,8,0.96));">
+              <img src="https://whatsgaming.net/storage/topup-currency/5IVeq3WUVDzLchhomFlE4ZqCyW1Shv8BG3TIKILE.webp" alt="PUBG Mobile UC" style="width:100%; height:100%; object-fit:contain; padding:4px;" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+              <svg style="display:none;" width="56" height="56" viewBox="0 0 80 64" fill="none" aria-label="PUBG Mobile UC">
+                <defs>
+                  <linearGradient id="ucGold" x1="0" y1="0" x2="80" y2="64" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#ffe78a"/>
+                    <stop offset="48%" stop-color="#e8b12a"/>
+                    <stop offset="100%" stop-color="#9e6d10"/>
+                  </linearGradient>
+                  <linearGradient id="ucDark" x1="0" y1="0" x2="0" y2="64" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#2c261b"/>
+                    <stop offset="100%" stop-color="#0f0d09"/>
+                  </linearGradient>
+                </defs>
+                <polygon points="15,8 65,8 75,18 75,46 65,56 15,56 5,46 5,18" fill="url(#ucGold)" stroke="#4a3204" stroke-width="1.5"/>
+                <polygon points="18,13 62,13 69,20 69,44 62,51 18,51 11,44 11,20" fill="url(#ucDark)" stroke="#c7921e" stroke-width="1.5"/>
+                <path d="M13,32 L17,27 L17,37 Z" fill="#f5c644"/>
+                <path d="M67,32 L63,27 L63,37 Z" fill="#f5c644"/>
+                <text x="40" y="40" text-anchor="middle" fill="url(#ucGold)" font-family="Arial Black, Impact, sans-serif" font-size="25" font-weight="900" letter-spacing="1">UC</text>
+              </svg>
+            </div>
+            <div class="text-block">
+              <div class="main-title" style="color:#fff;">شدات <span style="color:#f5b935;">ببجي</span></div>
+              <div class="sub-title" style="color:#ffd966;">PUBG MOBILE • UC</div>
+            </div>
+          </div>
+
+          <!-- 3. Payment Methods Intro Slide -->
+          <div class="slide intro-slide" data-aura="#ff1e2d" data-bar="#f5b935">
+            <div class="text-block" style="align-items:center; gap:4px;">
+              <div class="intro-text">شحن <span class="hl-gold">شدات ببجي</span></div>
+              <div class="intro-text" style="font-size:17px; color:#e5e7eb;">من خلال طرق الدفع <span class="hl-red">الآتية</span></div>
+            </div>
+          </div>
+
+          <!-- 4. Qi Card (Official yellow Q + dot + diagonal pill tail mark) -->
+          <div class="slide" data-aura="#ffd000" data-bar="#ffd000">
+            <div class="icon-box" style="border-color: rgba(255,208,0,0.62); background: #141518;">
+              <img src="https://play-lh.googleusercontent.com/dgXKvaa3QjdWzzVvZK-14CwH0tixOtWmuOKP8GmwLMjpoK10_G3_9dHLAUK1LJ_RCaewbZMrm5oidvQRam2_Dw=s0-br30" alt="Qi Card" style="width:100%; height:100%; object-fit:cover; border-radius:12px;" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+              <svg style="display:none;" width="52" height="52" viewBox="0 0 64 64" fill="none" aria-label="Qi Card">
+                <circle cx="31" cy="31" r="19" stroke="#ffd000" stroke-width="8.5"/>
+                <circle cx="31" cy="31" r="4.6" fill="#ffd000"/>
+                <path d="M36.5 36.5 L49 49" stroke="#ffd000" stroke-width="8.5" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="text-block">
+              <div class="main-title" style="color:#fff;">دفع عبر <span style="color:#ffd000;">كي كارد</span></div>
+              <div class="sub-title" style="color:#ffe45e;">QI CARD • SUPERQI</div>
+            </div>
+          </div>
+
+          <!-- 5. Asiacell (Official red tile + white wordmark & silver flowing bird ribbon) -->
+          <div class="slide" data-aura="#e30613" data-bar="#e30613">
+            <div class="icon-box" style="border-color: rgba(227,6,19,0.75); background: #e30613; padding: 3px;">
+              <img src="https://play-lh.googleusercontent.com/Cw0i8vTHoKdCSBsYy7ed1prBjqchnZJQPMbwC67EcnWEk1wzvkt79PsgRaRv6q4ATMJqwy_RkE_HFc09C7gM4A=s0-br30" alt="Asiacell" style="width:100%; height:100%; object-fit:cover; border-radius:12px;" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+              <svg style="display:none;" width="58" height="58" viewBox="0 0 100 72" fill="none" aria-label="Asiacell">
+                <path d="M12 31 C15 24, 24 23, 30 22 C33 17, 39 14, 46 18 C52 21, 57 12, 65 13 C72 14, 78 20, 86 24 C77 23, 70 19, 63 20 C56 21, 51 28, 44 26 C38 24, 33 26, 28 31 C22 33, 16 33, 12 31 Z" fill="#e5e7eb"/>
+                <path d="M14 33 C20 31, 25 29, 30 27 C36 24, 41 26, 47 26 C53 26, 58 20, 64 19 C70 18, 77 21, 84 24 C77 22, 70 21, 64 22 C58 23, 52 29, 46 29 C40 29, 35 28, 30 31 C24 34, 19 34, 14 33 Z" fill="#ffffff" opacity="0.65"/>
+                <text x="50" y="54" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="22" font-weight="900" letter-spacing="-0.6">Asiacell</text>
+              </svg>
+            </div>
+            <div class="text-block">
+              <div class="main-title" style="color:#fff;">رصيد <span style="color:#ff3542;">آسيا سيل</span></div>
+              <div class="sub-title" style="color:#ff848c;">ASIACELL • IRAQ</div>
+            </div>
+          </div>
+
+          <!-- 6. Zain Iraq (Official purple-to-teal gradient tile + white spiral swirl mark) -->
+          <div class="slide" data-aura="#7e22ce" data-bar="#14b8a6">
+            <div class="icon-box" style="border-color: rgba(20,184,166,0.65); background: linear-gradient(135deg, #6b21a8 0%, #4f46e5 48%, #0d9488 100%);">
+              <img src="https://play-lh.googleusercontent.com/YwhEQ-wE3UBnwhsbi6ohkdjUriikPp48UuFgr-JniDRLtfD8617NOmiLgmei1LrZqfj7KYPEITVGrc-786VWUFs" alt="Zain Iraq" style="width:100%; height:100%; object-fit:cover; border-radius:12px;" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+              <svg style="display:none;" width="48" height="48" viewBox="0 0 64 64" fill="none" aria-label="Zain Iraq">
+                <path d="M44.5 29.5 C44.5 21.5, 37.8 15.5, 29.5 16.5 C21 17.5, 15.5 25, 16.8 33.8 C18.2 43, 27 49, 37 47.2 C44.5 45.8, 50 40.2, 51.8 33.2" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round"/>
+                <path d="M39.5 31.2 C39.5 25.8, 35.2 21.8, 29.8 22.4 C24.4 23, 21 27.6, 21.8 33 C22.8 39, 28.5 42.8, 35 41.6 C40 40.7, 43.8 37.2, 45.2 32.8" stroke="#e2f7f5" stroke-width="3" stroke-linecap="round"/>
+                <path d="M34.5 32 C34.5 29, 32.2 26.8, 29.2 27.2 C26.2 27.6, 24.4 30.2, 25 33 C25.6 35.8, 28.4 37.5, 31.5 36.8 C34.8 36, 37 33.6, 37.8 30.8" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
+                <path d="M12.5 39.5 C15.5 49, 25 54, 36.5 52 C43 50.8, 48.2 47, 51.8 41.8" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity="0.9"/>
+              </svg>
+            </div>
+            <div class="text-block">
+              <div class="main-title" style="color:#fff;">رصيد <span style="color:#2dd4bf;">زين العراق</span></div>
+              <div class="sub-title" style="color:#c4b5fd;">ZAIN IRAQ • TOP-UP</div>
+            </div>
+          </div>
+
+          <!-- 7. Telegram Contact (@SI045) -->
+          <div class="slide" data-aura="#26a5e4" data-bar="#26a5e4">
+            <div class="icon-box" style="border-color: rgba(38,165,228,0.72); background: linear-gradient(135deg, #2aabee 0%, #229ed9 100%);">
+              <svg width="42" height="42" viewBox="0 0 24 24" fill="none" aria-label="Telegram">
+                <path d="M21.9 4.6c.3-1.2-.5-1.8-1.6-1.4L2.6 10c-1.2.5-1.2 1.1-.2 1.4l4.5 1.4L17.4 6.2c.5-.3.9-.1.6.2L9.5 14l-.3 4.6c.5 0 .7-.2 1-.5l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l2.9-14z" fill="#ffffff"/>
+              </svg>
+            </div>
+            <div class="text-block">
+              <div class="main-title" style="color:#fff;">تليكرام: <span style="color:#38bdf8; direction:ltr; unicode-bidi:embed;">@SI045</span></div>
+              <div class="sub-title" style="color:#bae6fd;">للطلب والاستفسار • TELEGRAM</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dots-row" id="dotsRow">
+      <button type="button" class="dot-btn active" data-index="0">1. TQ</button>
+      <button type="button" class="dot-btn" data-index="1">2. شدات ببجي</button>
+      <button type="button" class="dot-btn" data-index="2">3. طرق الدفع</button>
+      <button type="button" class="dot-btn" data-index="3">4. كي كارد</button>
+      <button type="button" class="dot-btn" data-index="4">5. آسيا سيل</button>
+      <button type="button" class="dot-btn" data-index="5">6. زين العراق</button>
+      <button type="button" class="dot-btn" data-index="6">7. تليكرام</button>
+    </div>
+  </main>
+
+  <div class="controls" id="controls">
+    <button type="button" class="ctrl-btn primary" id="toggleObs">وضع البث الشفاف</button>
+    <button type="button" class="ctrl-btn" id="playPause">إيقاف مؤقت</button>
+    <div class="ctrl-group">
+      <label for="speedRange">السرعة:</label>
+      <input type="range" id="speedRange" min="1500" max="6000" step="250" value="3000" />
+      <span id="speedVal">3.0ث</span>
+    </div>
+    <div class="ctrl-group">
+      <label for="scaleRange">الحجم:</label>
+      <input type="range" id="scaleRange" min="0.65" max="1.35" step="0.05" value="1" />
+      <span id="scaleVal">100%</span>
+    </div>
+    <input type="file" id="tqFileInput" accept="image/*" style="display:none;" />
+    <button type="button" class="ctrl-btn" id="uploadTqBtn">رفع شعار TQ</button>
+    <button type="button" class="ctrl-btn" id="hideUi">إخفاء الأزرار (H)</button>
+  </div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const dots = Array.from(document.querySelectorAll('.dot-btn'));
+  const aura = document.getElementById('itemAura');
+  const progressFill = document.getElementById('progressFill');
+  const shineSweep = document.getElementById('shineSweep');
+  const playPauseBtn = document.getElementById('playPause');
+  const toggleObsBtn = document.getElementById('toggleObs');
+  const hideUiBtn = document.getElementById('hideUi');
+  const speedRange = document.getElementById('speedRange');
+  const speedVal = document.getElementById('speedVal');
+  const scaleRange = document.getElementById('scaleRange');
+  const scaleVal = document.getElementById('scaleVal');
+
+  let current = 0;
+  let duration = 3000;
+  let isPlaying = true;
+  let startTime = performance.now();
+  let pausedElapsed = 0;
+  let rafId = null;
+
+  function applySlideAccent(idx) {
+    const el = slides[idx];
+    const color = el.dataset.aura || '#ff1e2d';
+    const bar = el.dataset.bar || '#ff1e2d';
+    aura.style.backgroundColor = color;
+    progressFill.style.background = `linear-gradient(90deg, ${bar}, #ffffff)`;
+    progressFill.style.boxShadow = `0 0 12px ${bar}`;
+    dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+  }
+
+  function triggerShine() {
+    shineSweep.classList.remove('run');
+    void shineSweep.offsetWidth;
+    shineSweep.classList.add('run');
+  }
+
+  function showSlide(nextIdx) {
+    if (nextIdx === current) return;
+    const prev = slides[current];
+    const next = slides[nextIdx];
+
+    prev.classList.remove('active');
+    prev.classList.add('exit');
+    setTimeout(() => prev.classList.remove('exit'), 500);
+
+    next.classList.remove('exit');
+    next.classList.add('active');
+
+    current = nextIdx;
+    applySlideAccent(current);
+    triggerShine();
+    startTime = performance.now();
+    pausedElapsed = 0;
+    progressFill.style.width = '0%';
+  }
+
+  function tick(now) {
+    if (isPlaying) {
+      const elapsed = now - startTime;
+      const pct = Math.min(100, (elapsed / duration) * 100);
+      progressFill.style.width = pct + '%';
+      if (elapsed >= duration) {
+        showSlide((current + 1) % slides.length);
+      }
+    }
+    rafId = requestAnimationFrame(tick);
+  }
+
+  dots.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.index);
+      showSlide(idx);
+    });
+  });
+
+  playPauseBtn.addEventListener('click', () => {
+    if (isPlaying) {
+      isPlaying = false;
+      pausedElapsed = performance.now() - startTime;
+      playPauseBtn.textContent = 'تشغيل';
+    } else {
+      isPlaying = true;
+      startTime = performance.now() - pausedElapsed;
+      playPauseBtn.textContent = 'إيقاف مؤقت';
+    }
+  });
+
+  toggleObsBtn.addEventListener('click', () => {
+    const on = document.body.classList.toggle('transparent');
+    toggleObsBtn.textContent = on ? 'إظهار الخلفية الداكنة' : 'وضع البث الشفاف';
+  });
+
+  hideUiBtn.addEventListener('click', () => {
+    document.body.classList.add('clean-mode');
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key.toLowerCase() === 'h') {
+      document.body.classList.toggle('clean-mode');
+    } else if (e.key === ' ') {
+      e.preventDefault();
+      playPauseBtn.click();
+    } else if (e.key === 'ArrowLeft') {
+      showSlide((current + 1) % slides.length);
+    } else if (e.key === 'ArrowRight') {
+      showSlide((current - 1 + slides.length) % slides.length);
+    }
+  });
+
+  speedRange.addEventListener('input', () => {
+    duration = Number(speedRange.value);
+    speedVal.textContent = (duration / 1000).toFixed(1) + 'ث';
+    startTime = performance.now();
+    pausedElapsed = 0;
+  });
+
+  scaleRange.addEventListener('input', () => {
+    const val = Number(scaleRange.value);
+    document.documentElement.style.setProperty('--scale', val);
+    scaleVal.textContent = Math.round(val * 100) + '%';
+  });
+
+  // Check URL params for direct OBS / TikTok LIVE Studio clean transparent link mode
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('obs') === '1' || params.get('transparent') === '1') {
+    document.body.classList.add('transparent', 'clean-mode');
+  }
+
+  // Subtle floating red embers canvas
+  const canvas = document.getElementById('particles');
+  const ctx = canvas.getContext('2d');
+  let sparks = [];
+
+  function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+
+  for (let i = 0; i < 26; i++) {
+    sparks.push({
+      x: Math.random() * window.innerWidth,
+      y: Math.random() * window.innerHeight,
+      r: 0.9 + Math.random() * 1.9,
+      vy: 0.25 + Math.random() * 0.55,
+      vx: (Math.random() - 0.5) * 0.25,
+      a: 0.15 + Math.random() * 0.45
+    });
+  }
+
+  function animateSparks() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (!document.body.classList.contains('transparent')) {
+      for (const p of sparks) {
+        p.y -= p.vy;
+        p.x += p.vx;
+        if (p.y < -10) {
+          p.y = canvas.height + 10;
+          p.x = Math.random() * canvas.width;
+        }
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 40, 55, ${p.a})`;
+        ctx.fill();
+      }
+    }
+    requestAnimationFrame(animateSparks);
+  }
+
+  const uploadTqBtn = document.getElementById('uploadTqBtn');
+  const tqFileInput = document.getElementById('tqFileInput');
+  const tqDefaultSvg = document.getElementById('tqDefaultSvg');
+  const tqCustomImg = document.getElementById('tqCustomImg');
+
+  uploadTqBtn.addEventListener('click', () => tqFileInput.click());
+  tqFileInput.addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      tqCustomImg.src = ev.target.result;
+      tqCustomImg.style.display = 'block';
+      tqDefaultSvg.style.display = 'none';
+      showSlide(0);
+    };
+    reader.readAsDataURL(file);
+  });
+
+  applySlideAccent(0);
+  triggerShine();
+  rafId = requestAnimationFrame(tick);
+  animateSparks();
+</script>
+</body>
+</html>
